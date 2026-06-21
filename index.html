@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Crease &mdash; Club Cricket Scorer</title>
+
+<!-- PWA manifest -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1B3A2E">
+
+<!-- iOS doesn't fully respect the manifest, so these are required separately -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crease">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="apple-touch-icon" sizes="152x152" href="./icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="./icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+
+<!-- Favicon for browser tab -->
+<link rel="icon" type="image/png" sizes="32x32" href="./icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./icon-16.png">
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --pitch:#1B3A2E;
+    --pitch-light:#2A4F3F;
+    --paper:#F7F3E8;
+    --paper-dim:#EDE7D6;
+    --ink:#2A2A28;
+    --ink-soft:#5C5950;
+    --leather:#A8432F;
+    --leather-dark:#7E3023;
+    --brass:#C9A227;
+    --brass-light:#E4C861;
+    --line:#D8D0BA;
+    --white:#FFFFFF;
+    --radius:10px;
+    --radius-lg:16px;
+    --shadow:0 2px 8px rgba(27,58,46,0.08);
+    --shadow-lift:0 8px 24px rgba(27,58,46,0.16);
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--pitch);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  #app{max-width:480px; margin:0 auto; min-height:100vh; background:var(--paper); position:relative; display:flex; flex-direction:column;}
+
+  .screen{display:none; flex-direction:column; flex:1; animation:fadeIn .25s ease;}
+  .screen.active{display:flex;}
+  @keyframes fadeIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    background:var(--pitch);
+    color:var(--paper);
+    padding:18px 18px 16px;
+    display:flex; align-items:center; gap:12px;
+    position:sticky; top:0; z-index:50;
+    box-shadow:0 2px 6px rgba(0,0,0,0.15);
+  }
+  .topbar .back-btn{
+    background:none; border:none; color:var(--paper); padding:4px; cursor:pointer;
+    display:flex; align-items:center; font-size:22px; line-height:1; opacity:0.85;
+  }
+  .topbar .back-btn:active{opacity:1;}
+  .topbar h1{
+    font-family:'Fraunces',serif; font-weight:600; font-size:20px; margin:0; flex:1;
+    letter-spacing:0.2px;
+  }
+  .topbar .brand{
+    font-family:'Fraunces',serif; font-weight:700; font-size:22px; letter-spacing:0.3px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .topbar .brand .dot{width:8px; height:8px; border-radius:50%; background:var(--brass);}
+  .topbar-action{
+    background:none; border:1px solid rgba(247,243,232,0.35); color:var(--paper);
+    border-radius:8px; padding:7px 12px; font-size:13px; font-weight:500; cursor:pointer;
+    font-family:'Inter',sans-serif;
+  }
+  .topbar-action:active{background:rgba(247,243,232,0.12);}
+
+  .content{padding:16px; flex:1; overflow-y:auto;}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:15px;
+    border-radius:10px; padding:13px 18px; border:none; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    transition:transform .08s ease;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-primary{background:var(--pitch); color:var(--paper); width:100%;}
+  .btn-leather{background:var(--leather); color:var(--paper); width:100%;}
+  .btn-ghost{background:transparent; color:var(--pitch); border:1.5px solid var(--pitch); width:100%;}
+  .btn-brass{background:var(--brass); color:var(--ink);}
+  .btn-sm{padding:9px 14px; font-size:13px; border-radius:8px;}
+  .btn-block{width:100%;}
+  .btn:disabled{opacity:0.4; cursor:not-allowed;}
+
+  .fab-row{display:flex; gap:10px; margin-top:14px;}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--white); border-radius:var(--radius-lg); padding:16px;
+    box-shadow:var(--shadow); margin-bottom:14px; border:1px solid rgba(27,58,46,0.06);
+  }
+  .card-flat{background:var(--paper-dim); border-radius:var(--radius); padding:14px;}
+
+  .section-label{
+    font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:1.2px;
+    text-transform:uppercase; color:var(--ink-soft); margin:0 0 10px; font-weight:500;
+  }
+
+  .empty-state{
+    text-align:center; padding:48px 20px; color:var(--ink-soft);
+  }
+  .empty-state .icon{font-size:38px; margin-bottom:10px; opacity:0.5;}
+  .empty-state p{margin:4px 0; font-size:14px;}
+  .empty-state .empty-title{font-family:'Fraunces',serif; font-size:18px; color:var(--ink); font-weight:600;}
+
+  /* ---------- Forms ---------- */
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:12.5px; font-weight:600; color:var(--ink-soft); margin-bottom:6px; letter-spacing:0.2px;}
+  .field input, .field select{
+    width:100%; padding:11px 12px; border:1.5px solid var(--line); border-radius:8px;
+    font-size:15px; font-family:'Inter',sans-serif; background:var(--white); color:var(--ink);
+  }
+  .field input:focus, .field select:focus{outline:none; border-color:var(--pitch);}
+  .field select:disabled{background:var(--paper-dim); color:var(--ink-soft); opacity:0.85;}
+  .field-row{display:flex; gap:10px;}
+  .field-row .field{flex:1;}
+
+  /* ---------- Match list ---------- */
+  .match-item{
+    background:var(--white); border-radius:var(--radius-lg); padding:14px 16px; margin-bottom:10px;
+    box-shadow:var(--shadow); cursor:pointer; border:1px solid rgba(27,58,46,0.06);
+  }
+  .match-item:active{background:var(--paper-dim);}
+  .match-item .meta-row{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .match-item .status-pill{
+    font-size:10.5px; font-weight:700; letter-spacing:0.6px; text-transform:uppercase;
+    padding:3px 9px; border-radius:20px;
+  }
+  .status-live{background:rgba(168,67,47,0.12); color:var(--leather-dark);}
+  .status-done{background:rgba(27,58,46,0.1); color:var(--pitch);}
+  .match-item .teams{font-family:'Fraunces',serif; font-weight:600; font-size:17px; margin:2px 0;}
+  .match-item .sub{font-size:12.5px; color:var(--ink-soft);}
+  .match-item .score-line{font-family:'JetBrains Mono',monospace; font-size:14px; margin-top:6px; color:var(--ink);}
+
+  /* ---------- Scoreboard (live) ---------- */
+  .scoreboard{
+    background:var(--pitch); color:var(--paper); border-radius:var(--radius-lg);
+    padding:20px; margin-bottom:16px; position:relative; overflow:hidden;
+  }
+  .scoreboard::before{
+    content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--brass);
+  }
+  .scoreboard .innings-label{font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--brass-light); font-weight:600; font-family:'JetBrains Mono',monospace;}
+  .scoreboard .team-name{font-family:'Fraunces',serif; font-size:22px; font-weight:600; margin:4px 0 10px;}
+  .scoreboard .score-main{display:flex; align-items:baseline; gap:10px;}
+  .scoreboard .runs{font-family:'Fraunces',serif; font-size:46px; font-weight:700; line-height:1;}
+  .scoreboard .wkts{font-family:'Fraunces',serif; font-size:30px; font-weight:600; opacity:0.85;}
+  .scoreboard .overs{font-family:'JetBrains Mono',monospace; font-size:15px; color:rgba(247,243,232,0.75); margin-left:auto;}
+  .scoreboard .rr-row{display:flex; gap:18px; margin-top:12px; font-size:12.5px; color:rgba(247,243,232,0.7); font-family:'JetBrains Mono',monospace;}
+  .scoreboard .target-note{margin-top:8px; font-size:13px; color:var(--brass-light); font-family:'JetBrains Mono',monospace;}
+
+  .partnership-row{
+    display:flex; justify-content:space-between; background:var(--white); border-radius:var(--radius);
+    padding:12px 14px; margin-bottom:14px; box-shadow:var(--shadow);
+  }
+  .partnership-row .batter{flex:1;}
+  .partnership-row .batter .name{font-weight:600; font-size:14.5px; display:flex; align-items:center; gap:6px;}
+  .partnership-row .batter .name .strike-dot{width:6px; height:6px; border-radius:50%; background:var(--leather); display:inline-block;}
+  .partnership-row .batter .figs{font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ink-soft); margin-top:2px;}
+
+  .bowler-row{
+    background:var(--white); border-radius:var(--radius); padding:12px 14px; margin-bottom:14px;
+    box-shadow:var(--shadow); display:flex; justify-content:space-between; align-items:center;
+  }
+  .bowler-row .name{font-weight:600; font-size:14.5px;}
+  .bowler-row .figs{font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ink-soft);}
+
+  /* ---------- Over tracker (signature element) ---------- */
+  .over-tracker{margin-bottom:16px;}
+  .over-tracker .label-row{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .over-tracker .label-row .ov-num{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-soft); font-weight:500;}
+  .ball-dots{display:flex; gap:7px; flex-wrap:wrap;}
+  .ball-dot{
+    width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-family:'JetBrains Mono',monospace; font-size:12.5px; font-weight:700;
+    background:var(--paper-dim); color:var(--ink-soft); border:1.5px dashed var(--line);
+    flex-shrink:0;
+  }
+  .ball-dot.filled{border-style:solid; border-color:transparent;}
+  .ball-dot.runs-0{background:var(--paper-dim); color:var(--ink-soft); border-color:var(--line);}
+  .ball-dot.runs-1, .ball-dot.runs-2, .ball-dot.runs-3{background:rgba(27,58,46,0.08); color:var(--pitch);}
+  .ball-dot.runs-4{background:rgba(201,162,39,0.18); color:var(--brass); font-weight:700;}
+  .ball-dot.runs-6{background:var(--brass); color:var(--ink);}
+  .ball-dot.wicket{background:var(--leather); color:var(--paper);}
+  .ball-dot.extra{background:rgba(27,58,46,0.04); color:var(--ink-soft); font-size:10.5px; border:1.5px dotted var(--line);}
+
+  /* ---------- Scoring pad ---------- */
+  .scoring-pad{margin-top:18px;}
+  .pad-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:9px; margin-bottom:10px;}
+  .pad-btn{
+    background:var(--white); border:1.5px solid var(--line); border-radius:10px;
+    padding:16px 6px; font-family:'Fraunces',serif; font-weight:600; font-size:19px;
+    color:var(--ink); cursor:pointer; box-shadow:var(--shadow);
+  }
+  .pad-btn:active{transform:scale(0.95); background:var(--paper-dim);}
+  .pad-btn.boundary4{color:var(--brass-light); background:#fdf8ea; border-color:var(--brass);}
+  .pad-btn.boundary6{color:var(--ink); background:var(--brass); border-color:var(--brass);}
+  .pad-row2{display:grid; grid-template-columns:repeat(3,1fr); gap:9px;}
+  .pad-btn-extra{
+    background:var(--paper-dim); border:1.5px solid var(--line); border-radius:8px;
+    padding:11px 4px; font-family:'Inter',sans-serif; font-weight:600; font-size:12.5px;
+    color:var(--ink-soft); cursor:pointer;
+  }
+  .pad-btn-wicket{
+    background:var(--leather); color:var(--paper); border:none; border-radius:10px;
+    padding:14px; font-weight:700; font-size:14px; cursor:pointer; width:100%; margin-top:9px;
+    font-family:'Inter',sans-serif; letter-spacing:0.3px;
+  }
+  .pad-btn-wicket:active{background:var(--leather-dark);}
+  .undo-row{display:flex; justify-content:flex-end; margin-top:10px;}
+  .undo-btn{background:none; border:none; color:var(--ink-soft); font-size:13px; font-weight:500; cursor:pointer; display:flex; align-items:center; gap:5px;}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex; gap:6px; margin-bottom:14px; background:var(--paper-dim); border-radius:10px; padding:4px;}
+  .tab{flex:1; text-align:center; padding:9px 4px; border-radius:8px; font-size:13px; font-weight:600; color:var(--ink-soft); cursor:pointer;}
+  .tab.active{background:var(--white); color:var(--pitch); box-shadow:var(--shadow);}
+
+  /* ---------- Stats table ---------- */
+  table.stats-table{width:100%; border-collapse:collapse; font-size:13px;}
+  table.stats-table th{
+    text-align:left; font-family:'JetBrains Mono',monospace; font-size:10.5px; text-transform:uppercase;
+    letter-spacing:0.5px; color:var(--ink-soft); padding:6px 6px; border-bottom:1.5px solid var(--line); font-weight:500;
+  }
+  table.stats-table td{padding:9px 6px; border-bottom:1px solid var(--paper-dim); font-family:'JetBrains Mono',monospace;}
+  table.stats-table td.name-cell{font-family:'Inter',sans-serif; font-weight:600; font-size:13.5px;}
+  table.stats-table tr:last-child td{border-bottom:none;}
+  .table-wrap{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+
+  /* ---------- Player profile ---------- */
+  .player-hero{
+    background:var(--pitch); color:var(--paper); border-radius:var(--radius-lg); padding:22px 18px;
+    margin-bottom:16px; text-align:center; position:relative; overflow:hidden;
+  }
+  .player-hero::before{content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--brass);}
+  .player-hero .avatar{
+    width:56px; height:56px; border-radius:50%; background:var(--brass); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; font-family:'Fraunces',serif;
+    font-weight:700; font-size:22px; margin:0 auto 10px;
+  }
+  .player-hero .pname{font-family:'Fraunces',serif; font-weight:600; font-size:21px;}
+  .player-hero .pteam{font-size:13px; color:rgba(247,243,232,0.7); margin-top:2px;}
+
+  .stat-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:16px;}
+  .stat-box{background:var(--white); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow);}
+  .stat-box .stat-label{font-family:'JetBrains Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.6px; color:var(--ink-soft); margin-bottom:6px;}
+  .stat-box .stat-value{font-family:'Fraunces',serif; font-size:24px; font-weight:600; color:var(--pitch);}
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(27,58,46,0.55);
+    display:none; align-items:flex-end; justify-content:center; z-index:200;
+  }
+  .modal-overlay.active{display:flex;}
+  .modal-sheet{
+    background:var(--paper); width:100%; max-width:480px; border-radius:18px 18px 0 0;
+    padding:20px 18px 28px; max-height:85vh; overflow-y:auto;
+  }
+  .modal-sheet h2{font-family:'Fraunces',serif; font-size:19px; margin:0 0 16px;}
+  .modal-handle{width:36px; height:4px; background:var(--line); border-radius:3px; margin:0 auto 16px;}
+
+  .player-pick-list{max-height:280px; overflow-y:auto; margin-bottom:14px;}
+  .player-pick-item{
+    display:flex; align-items:center; justify-content:space-between; padding:11px 4px;
+    border-bottom:1px solid var(--paper-dim); cursor:pointer; font-size:14.5px; font-weight:500;
+  }
+  .player-pick-item:active{background:var(--paper-dim);}
+  .player-pick-item input[type="checkbox"]{
+    appearance:none; -webkit-appearance:none; width:22px; height:22px; min-width:22px;
+    border:1.5px solid var(--line); border-radius:6px; background:var(--white);
+    cursor:pointer; position:relative; margin:0; flex-shrink:0;
+  }
+  .player-pick-item input[type="checkbox"]:checked{
+    background:var(--pitch); border-color:var(--pitch);
+  }
+  .player-pick-item input[type="checkbox"]:checked::after{
+    content:''; position:absolute; left:6px; top:2px; width:6px; height:11px;
+    border:solid var(--paper); border-width:0 2px 2px 0; transform:rotate(45deg);
+  }
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink);
+    color:var(--paper); padding:11px 20px; border-radius:30px; font-size:13.5px; font-weight:500;
+    z-index:300; box-shadow:var(--shadow-lift); opacity:0; transition:opacity .25s ease; pointer-events:none;
+    max-width:85%; text-align:center;
+  }
+  .toast.show{opacity:1;}
+
+  .icon-btn{background:none; border:none; cursor:pointer; padding:6px; color:var(--ink-soft); display:flex; align-items:center;}
+
+  .divider{height:1px; background:var(--line); margin:16px 0;}
+
+  .innings-toggle{display:flex; gap:8px; margin-bottom:14px;}
+  .innings-toggle button{flex:1;}
+
+  .commentary-log{font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--ink-soft); max-height:160px; overflow-y:auto; background:var(--paper-dim); border-radius:var(--radius); padding:10px 12px;}
+  .commentary-log .log-line{padding:3px 0; border-bottom:1px dotted var(--line);}
+  .commentary-log .log-line:last-child{border-bottom:none;}
+
+  ::-webkit-scrollbar{width:0; height:0;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME SCREEN ============ -->
+  <div class="screen active" id="screen-home">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span>Crease</div>
+      <button class="topbar-action" id="btn-new-match">New match</button>
+    </div>
+    <div class="content">
+      <div class="tabs">
+        <div class="tab active" data-hometab="matches">Matches</div>
+        <div class="tab" data-hometab="players">Players</div>
+        <div class="tab" data-hometab="teams">Teams</div>
+        <div class="tab" data-hometab="tournaments">Tournaments</div>
+      </div>
+
+      <div id="hometab-matches">
+        <button class="btn btn-ghost" id="btn-watch-live-entry" style="margin-bottom:14px;">&#128225; Watch a live match</button>
+        <div id="matches-list"></div>
+      </div>
+
+      <div id="hometab-players" style="display:none;">
+        <div class="fab-row" style="margin-top:0; margin-bottom:14px;">
+          <button class="btn btn-ghost" id="btn-add-player">+ Add player</button>
+        </div>
+        <div id="players-list"></div>
+      </div>
+
+      <div id="hometab-teams" style="display:none;">
+        <div class="fab-row" style="margin-top:0; margin-bottom:14px;">
+          <button class="btn btn-ghost" id="btn-add-team">+ Add team</button>
+        </div>
+        <div id="teams-list"></div>
+      </div>
+
+      <div id="hometab-tournaments" style="display:none;">
+        <div class="fab-row" style="margin-top:0; margin-bottom:14px;">
+          <button class="btn btn-ghost" id="btn-add-tournament">+ New tournament</button>
+        </div>
+        <div id="tournaments-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TOURNAMENT SETUP ============ -->
+  <div class="screen" id="screen-tournament-setup">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1>New tournament</h1>
+    </div>
+    <div class="content" id="tournament-setup-content"></div>
+  </div>
+
+  <!-- ============ TOURNAMENT DETAIL ============ -->
+  <div class="screen" id="screen-tournament-detail">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1 id="tournament-detail-title">Tournament</h1>
+    </div>
+    <div class="content" id="tournament-detail-content"></div>
+  </div>
+  <div class="screen" id="screen-setup">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1>New match</h1>
+    </div>
+    <div class="content">
+      <div class="field">
+        <label>Format</label>
+        <select id="setup-format">
+          <option value="limited">Limited overs</option>
+          <option value="multiday">Multi-day</option>
+        </select>
+      </div>
+      <div class="field" id="overs-field">
+        <label>Overs per innings</label>
+        <input type="number" id="setup-overs" value="20" min="1" max="50">
+      </div>
+      <div class="field">
+        <label>Team A</label>
+        <select id="setup-teamA"></select>
+      </div>
+      <div class="field">
+        <label>Team B</label>
+        <select id="setup-teamB"></select>
+      </div>
+      <div class="field">
+        <label>Venue (optional)</label>
+        <input type="text" id="setup-venue" placeholder="e.g. Riverside Ground">
+      </div>
+      <div class="field">
+        <label>Toss won by</label>
+        <select id="setup-toss-team"></select>
+      </div>
+      <div class="field">
+        <label>Elected to</label>
+        <select id="setup-toss-choice">
+          <option value="bat">Bat</option>
+          <option value="bowl">Bowl</option>
+        </select>
+      </div>
+      <button class="btn btn-leather" id="btn-start-match" style="margin-top:8px;">Start match</button>
+    </div>
+  </div>
+
+  <!-- ============ PRE-INNINGS: PICK OPENERS / BOWLER ============ -->
+  <div class="screen" id="screen-lineup">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1 id="lineup-title">Set lineup</h1>
+    </div>
+    <div class="content" id="lineup-content"></div>
+  </div>
+
+  <!-- ============ LIVE SCORING ============ -->
+  <div class="screen" id="screen-live">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1 id="live-title">Live</h1>
+      <button class="icon-btn" id="btn-share-match" title="Share live match">&#128225;</button>
+      <button class="topbar-action" id="btn-end-innings">End innings</button>
+    </div>
+    <div class="content" id="live-content"></div>
+  </div>
+
+  <!-- ============ WATCH LIVE (viewer entry) ============ -->
+  <div class="screen" id="screen-watch-entry">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1>Watch live</h1>
+    </div>
+    <div class="content">
+      <p style="font-size:14px; color:var(--ink-soft); margin-bottom:16px;">Paste the share code sent by the scorer to watch this match update live.</p>
+      <div class="field">
+        <label>Share code</label>
+        <input type="text" id="watch-code-input" placeholder="Paste code here" maxlength="40" style="text-transform:uppercase; letter-spacing:1px; font-family:'JetBrains Mono',monospace; font-size:14px; text-align:center;">
+      </div>
+      <button class="btn btn-leather" id="btn-watch-go">Watch match</button>
+    </div>
+  </div>
+
+  <!-- ============ VIEWER (read-only live scorecard) ============ -->
+  <div class="screen" id="screen-viewer">
+    <div class="topbar">
+      <button class="back-btn" id="btn-leave-viewer">&#8592;</button>
+      <h1>Live</h1>
+      <span style="font-size:10px; background:rgba(247,243,232,0.15); padding:4px 8px; border-radius:10px; font-family:'JetBrains Mono',monospace; letter-spacing:0.5px;">&#9679; LIVE</span>
+    </div>
+    <div class="content" id="viewer-content"></div>
+  </div>
+
+  <!-- ============ MATCH SUMMARY / SCORECARD ============ -->
+  <div class="screen" id="screen-summary">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1>Scorecard</h1>
+    </div>
+    <div class="content" id="summary-content"></div>
+  </div>
+
+  <!-- ============ PLAYER PROFILE ============ -->
+  <div class="screen" id="screen-player">
+    <div class="topbar">
+      <button class="back-btn" data-back="home">&#8592;</button>
+      <h1>Player</h1>
+    </div>
+    <div class="content" id="player-content"></div>
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal-sheet" id="modal-sheet"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="app.js"></script>
+<script>
+  // Register service worker for installability and offline app-shell loading.
+  // Guarded since some embedding contexts (e.g. iframes, file:// during dev)
+  // don't support service workers at all.
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js').catch((err) => {
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+</script>
+</body>
+</html>
